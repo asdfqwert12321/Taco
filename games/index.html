@@ -1,0 +1,61 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Driftwatch • Orbital Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#223047,#060912 75%);color:#a3bed2;font:bold 14px monospace;display:grid;place-items:center;min-height:100dvh}main{width:min(960px,98vw,135vh);text-align:center}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:10px 0}strong{letter-spacing:3px;color:#8affdc}canvas{width:100%;image-rendering:pixelated;display:block;box-shadow:0 0 0 2px #48627b,0 0 0 5px #0b1120;touch-action:none}button{font:inherit;color:#cdf;background:#17283b;border:1px solid #425e77;border-radius:5px;padding:8px;touch-action:none;user-select:none;-webkit-user-select:none}nav button{flex:1;padding:18px 0}button:active{background:#276762}nav{display:none}@media(pointer:coarse),(max-width:700px){nav{display:flex}footer{display:none}body{font-size:12px}}
+</style><main><header><strong>◈ DRIFTWATCH</strong><span id=best></span><button id=pause>Ⅱ PAUSE</button></header><canvas width=480 height=300></canvas><nav><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button data-k=ArrowUp>THRUST</button><button data-k=ArrowDown>BRAKE</button><button data-k=Space>FIRE</button></nav><footer><span>← → TURN　 ↑ THRUST　 ↓ BRAKE</span><span>SPACE FIRE　 P PAUSE</span></footer></main>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),K={},R=Math.random,{sin,cos,hypot,atan2}=Math,mint='#73ffce',gold='#ffce69',red='#ff636b',white='#e6f6ff',blue='#688ab0'
+let state='title',x,y,u,v,a,hp,lives,wave,score,en,shots,dust,shield,cool,delay,t=0,hi=0,ac
+try{hi=+localStorage.driftwatch||0}catch{}
+function sound(f){if(!ac)return;let o=ac.createOscillator(),b=ac.createGain();o.type='sawtooth';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(35,ac.currentTime+.13);b.gain.value=.035;b.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.16);o.connect(b).connect(ac.destination);o.start();o.stop(ac.currentTime+.17)}
+function spawn(){wave++;delay=0;shield=2;for(let i=0;i<Math.min(3+wave,18);i++){let z=i*6.283/(3+wave)+.3,r=180+R()*350,b=wave%4===0&&!i;en.push({x:x+r*cos(z),y:y+r*sin(z),z,life:b?12:i%3?1:2,b,cd:1+R()*3,s:i%2?1:-1})}}
+function reset(){x=y=u=v=wave=score=cool=0;a=-1.57;lives=3;hp=4;en=[];shots=[];dust=[];spawn()}
+reset()
+function toggle(){if(state==='play')state='hold';else if(state==='hold')state='play';pause.textContent=state==='hold'?'▶ RESUME':'Ⅱ PAUSE'}
+function start(){try{ac??=new AudioContext();ac.resume()}catch{}if(state==='title'||state==='end'){reset();state='play'}else if(state==='hold')toggle()}
+pause.onclick=toggle;c.onpointerdown=start
+onkeydown=e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.repeat)return;if(e.code==='KeyP')toggle();if(e.code==='Space'||e.code==='Enter')start();K[e.code]=1}
+onkeyup=e=>K[e.code]=0
+for(let el of document.querySelectorAll('nav button')){el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);start();K[el.dataset.k]=1};el.onlostpointercapture=()=>K[el.dataset.k]=0}
+onblur=()=>{for(let k in K)K[k]=0;if(state==='play')toggle()}
+function burst(X,Y,col){sound(110);for(let i=0;i<24;i++)dust.push({x:X,y:Y,u:R()*130-65,v:R()*130-65,l:R()*.55,col})}
+function hit(){if(shield>0)return;burst(x,y,mint);shield=1;if(!--hp){if(!--lives)state='end';hp=4;shield=3;u=v=0}}
+function fire(X,Y,z,b){let s=b?102:345;shots.push({x:X,y:Y,u:s*cos(z)+(b?0:u),v:s*sin(z)+(b?0:v),b,l:b?4:1.7})}
+function step(d){
+shield-=d;cool-=d;a+=((K.ArrowRight||0)-(K.ArrowLeft||0))*4*d
+if(K.ArrowUp){u+=cos(a)*210*d;v+=sin(a)*210*d}
+let k=Math.min(1,190/(hypot(u,v)||1))*Math.exp(-d*(K.ArrowDown?4:.22));u*=k;v*=k;x+=u*d;y+=v*d
+if(K.Space&&cool<=0){cool=.145;fire(x,y,a,false);sound(740)}
+for(let e of en){let X=x-e.x,Y=y-e.y,r=hypot(X,Y);e.z=atan2(Y,X);let z=e.z+e.s*(r<95?1.85:.23),s=(r>320?230:Math.min(105,42+wave*5))*(e.b?.7:1);e.x+=cos(z)*s*d;e.y+=sin(z)*s*d
+if(r<15)hit()
+if((e.cd-=d)<0&&r<235){e.cd=e.b?.85:1.7+R()*2;fire(e.x,e.y,e.z,true);if(e.b)for(let j of [-.3,.3])fire(e.x,e.y,e.z+j,true)}}
+for(let p of shots){p.x+=p.u*d;p.y+=p.v*d;p.l-=d;if(p.b){if(hypot(p.x-x,p.y-y)<7){p.l=0;hit()}}else for(let e of en)if(e.life&&hypot(p.x-e.x,p.y-e.y)<(e.b?17:10)){p.l=0;if(!--e.life){burst(e.x,e.y,gold);score+=e.b?1000:100;if(score>hi){hi=score;try{localStorage.driftwatch=hi}catch{}}}else e.flash=.08;break}}
+en=en.filter(e=>e.life);shots=shots.filter(p=>p.l>0);dust=dust.filter(p=>{p.x+=p.u*d;p.y+=p.v*d;return(p.l-=d)>0})
+if(!en.length&&(delay+=d)>1.8){shots=[];hp=Math.min(4,hp+1);spawn()}}
+const stars=Array.from({length:460},()=>[R()*480,R()*300,R()])
+function box(X,Y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(X),Math.round(Y),w,h)}
+function label(str,X,Y,col=white,size=10){g.font='bold '+size+'px monospace';g.textAlign='center';g.fillStyle=col;g.fillText(str,X,Y)}
+function ring(X,Y,r,col){g.beginPath();g.arc(X,Y,r,0,6.284);g.strokeStyle=col;g.stroke()}
+function ship(X,Y,z,enemy,b,flash){g.save();g.translate(Math.round(X),Math.round(Y));g.rotate(z);if(b)g.scale(2,2)
+let rows=enemy?['  222  1',' 211122','22 332',' 2333221','22 332',' 211122','  222  1']:['2','22',' 122',' 113222','2111332211',' 113222',' 122','22','2']
+rows.forEach((row,j)=>[...row].forEach((n,i)=>{if(+n)box(i*2-8,(j-(rows.length-1)/2)*2,2,2,flash?white:[0,white,enemy?b?'#c37aff':red:mint,enemy?gold:'#3675ab'][n])}))
+if(!enemy&&K.ArrowUp)box(-12,-1,5,4,gold);g.restore()}
+function draw(){
+box(0,0,480,300,'#040817')
+for(let [X,Y,q] of stars){let h=((X-x*q-t*2*q)%480+480)%480,j=((Y-y*q)%300+300)%300;box(h,j,q>.95?2:1,1,q>.9?white:q>.6?blue:'#293654')}
+for(let p of [...shots,...dust])box(240+p.x-x,150+p.y-y,p.col?2:3,2,p.col||(p.b?red:gold))
+for(let e of en){ship(240+e.x-x,150+e.y-y,e.z,true,e.b,e.flash>0);if(e.flash)e.flash-=.016}
+ship(240,150,a,false);if(shield>0)ring(240,150,14,mint)
+box(0,0,480,21,'#101d30');label('SCORE '+String(score).padStart(6,'0'),53,14,gold);label('WAVE '+wave,184,14);label('SHIPS '+lives,295,14);label('HULL',385,14,blue);for(let i=0;i<4;i++)box(406+i*16,6,13,9,i<hp?mint:'#324059')
+box(400,220,76,76,'#081b26ed');for(let r of [17,35])ring(438,258,r,'#245668');box(403,258,70,1,'#245668');box(438,223,1,70,'#245668');box(437,257,3,3,mint)
+for(let e of en){let X=e.x-x,Y=e.y-y,k=Math.max(12,hypot(X,Y)/33);box(437+X/k,257+Y/k,3,3,e.b?gold:red)}
+label(en.length+' HOSTILES',43,288,red)
+if(!en.length)label('SECTOR CLEAR  +1 HULL',240,103,mint)
+if(state!=='play'){box(64,65,352,147,'#070e20ed');box(64,65,352,2,mint);box(64,210,352,2,mint)
+label('✦   O R B I T A L   /   A R C A D E   ✦',240,89,gold)
+let title=state==='hold'?'PAUSED':state==='end'?'SIGNAL LOST':'DRIFTWATCH'
+label(title,242,135,'#195580',42);label(title,240,132,white,42)
+label(state==='end'?'FINAL SCORE  '+score:'Track the red dots. Clear each wave.',240,157,blue,12)
+label(state==='hold'?'TAP TO RESUME':'SPACE  /  TAP TO LAUNCH',240,190,mint,14)}
+best.textContent='BEST '+hi}
+let last=0;function frame(ms){let d=Math.min(.05,(ms-last)/1000);last=ms;if(state!=='hold')t+=d;if(state==='play')for(let i=0;i<3;i++)step(d/3);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame)
+</script></html>
